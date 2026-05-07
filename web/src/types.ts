@@ -14,6 +14,7 @@ export interface TimingSegment {
 }
 
 export interface NoteEvent {
+  eventIndex: number;
   beat: number;
   second: number;
   row: string;
@@ -67,7 +68,54 @@ export interface ChartBundle {
 
 export interface LoadedPackage {
   simfile: Simfile;
+  smText: string;
   audioUrl?: string;
   packageName: string;
   dispose: () => void;
+}
+
+export interface PlannerSettings {
+  preset: string;
+  profile: string;
+  allowBrackets: boolean;
+  beamSize: number;
+  costMargin: number;
+}
+
+export interface PlannerPreset {
+  id: string;
+  label: string;
+  settings: PlannerSettings;
+}
+
+export interface PlannerPresetsResponse {
+  profiles: string[];
+  presets: PlannerPreset[];
+}
+
+export interface PlannerPanelAnnotation {
+  panel: PanelName;
+  foot: "L" | "R";
+}
+
+export interface PlannerAnnotation {
+  eventIndex: number;
+  beat: number;
+  row: string;
+  panels: PlannerPanelAnnotation[];
+  actionType: string;
+  stepCost: number;
+  totalCost: number;
+}
+
+export interface PlannerJob {
+  jobId: string;
+  status: "queued" | "running" | "done" | "error";
+  message: string;
+  result?: {
+    chart: Record<string, string>;
+    settingsUsed: PlannerSettings;
+    annotations: PlannerAnnotation[];
+  } | null;
+  error?: string | null;
 }

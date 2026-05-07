@@ -29,6 +29,7 @@ describe("package loader", () => {
     const loaded = await loadPackageFile(new File([blob], "SAKURA.zip"));
 
     expect(loaded.simfile.tags.TITLE).toBe("桜");
+    expect(loaded.smText).toContain("#TITLE:桜;");
     expect(loaded.audioUrl).toBe("blob:test-audio");
     expect(singleCharts(loaded.simfile).map((chart) => chart.difficulty)).toEqual(["Hard"]);
 

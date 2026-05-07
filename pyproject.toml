@@ -13,8 +13,9 @@ authors = [{name = "Tim Handy / ChatGPT collaborative prototype"}]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.5"]
+dev = ["pytest>=8.0", "ruff>=0.5", "httpx>=0.27"]
 accel = ["numba>=0.60"]
+api = ["fastapi>=0.115", "uvicorn>=0.32"]
 
 [project.scripts]
 ddr-plan = "ddr_footwork.cli:main"

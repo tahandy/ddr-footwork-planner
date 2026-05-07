@@ -26,6 +26,36 @@
           <span id="clock">0:00.00 / 0:00.00</span>
         </section>
 
+        <section class="planner-strip">
+          <label>
+            Planner preset
+            <select id="planner-preset"></select>
+          </label>
+          <button id="analyze-button" type="button" disabled>Analyze</button>
+          <details id="advanced-planner">
+            <summary>Advanced</summary>
+            <div class="advanced-grid">
+              <label>
+                Profile
+                <select id="planner-profile"></select>
+              </label>
+              <label class="checkbox-label">
+                <input id="planner-brackets" type="checkbox" checked />
+                Brackets
+              </label>
+              <label>
+                Beam size
+                <input id="planner-beam" type="number" min="1" max="50000" step="100" value="5000" />
+              </label>
+              <label>
+                Cost margin
+                <input id="planner-margin" type="number" min="0" max="10000" step="5" value="75" />
+              </label>
+            </div>
+          </details>
+          <span id="planner-status">Planner idle</span>
+        </section>
+
         <ddr-lane-viewer id="lane"></ddr-lane-viewer>
       </section>
     </main>

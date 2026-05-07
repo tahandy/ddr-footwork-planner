@@ -132,6 +132,7 @@ export class TimingMap {
 export function buildTimedChart(simfile: Simfile, chart: SimChart): TimedChart {
   const timing = new TimingMap(simfile.tags);
   const notes: NoteEvent[] = [];
+  let eventIndex = 0;
   let maxBeat = 0;
 
   const measures = chart.noteData.split(",");
@@ -170,6 +171,7 @@ export function buildTimedChart(simfile: Simfile, chart: SimChart): TimedChart {
 
       if (mask || holdStartMask || holdEndMask || mineMask) {
         notes.push({
+          eventIndex,
           beat,
           second: timing.secondsAtBeat(beat),
           row,
@@ -181,6 +183,7 @@ export function buildTimedChart(simfile: Simfile, chart: SimChart): TimedChart {
           rowIndex,
           quantization: classifyNoteQuantization(beat),
         });
+        eventIndex += 1;
       }
     }
   }

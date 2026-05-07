@@ -12,6 +12,7 @@ export async function loadPackageFile(file: File): Promise<LoadedPackage> {
   const text = await file.text();
   return {
     simfile: parseSmText(text),
+    smText: text,
     packageName: file.name,
     dispose: () => undefined,
   };
@@ -25,12 +26,14 @@ async function loadZipPackage(file: File): Promise<LoadedPackage> {
     throw new Error("No .sm file found in package.");
   }
 
-  const simfile = parseSmText(await smEntry.async("string"));
+  const smText = await smEntry.async("string");
+  const simfile = parseSmText(smText);
   const audioEntry = resolveAudioEntry(entries, smEntry.name, simfile);
   const audioUrl = audioEntry ? URL.createObjectURL(await audioEntry.async("blob")) : undefined;
 
   return {
     simfile,
+    smText,
     audioUrl,
     packageName: file.name,
     dispose: () => {

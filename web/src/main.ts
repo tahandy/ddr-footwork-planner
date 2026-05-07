@@ -2,8 +2,9 @@ import "./styles.css";
 import "./laneViewer";
 import "./timelineBar";
 import { loadPackageFile } from "./packageLoader";
+import { fetchPlannerJob, fetchPlannerPresets, startPlannerAnalysis } from "./plannerApi";
 import { buildTimedChart, chartLabel, singleCharts } from "./simfile";
-import type { ChartBundle, LoadedPackage, SimChart } from "./types";
+import type { ChartBundle, LoadedPackage, PlannerPreset, PlannerSettings, SimChart } from "./types";
 import { DDRLaneViewer } from "./laneViewer";
 import { DDRTimelineBar } from "./timelineBar";
 
@@ -14,10 +15,21 @@ const playToggle = required<HTMLButtonElement>("#play-toggle");
 const timeline = required<DDRTimelineBar>("#timeline");
 const clock = required<HTMLElement>("#clock");
 const songMeta = required<HTMLElement>("#song-meta");
+const plannerPreset = required<HTMLSelectElement>("#planner-preset");
+const analyzeButton = required<HTMLButtonElement>("#analyze-button");
+const plannerStatus = required<HTMLElement>("#planner-status");
+const plannerProfile = required<HTMLSelectElement>("#planner-profile");
+const plannerBrackets = required<HTMLInputElement>("#planner-brackets");
+const plannerBeam = required<HTMLInputElement>("#planner-beam");
+const plannerMargin = required<HTMLInputElement>("#planner-margin");
 
 let loaded: LoadedPackage | null = null;
 let charts: SimChart[] = [];
 let selectedIndex = 0;
+let plannerPresets: PlannerPreset[] = [];
+let pollToken = 0;
+
+void initializePlannerControls();
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
@@ -34,16 +46,29 @@ fileInput.addEventListener("change", async () => {
     selectedIndex = 0;
     populateCharts();
     loadSelectedChart();
+    analyzeButton.disabled = false;
   } catch (error) {
     songMeta.textContent = error instanceof Error ? error.message : "Unable to load file.";
     chartSelect.disabled = true;
     playToggle.disabled = true;
+    analyzeButton.disabled = true;
   }
 });
 
 chartSelect.addEventListener("change", () => {
   selectedIndex = Number(chartSelect.value);
   loadSelectedChart();
+});
+
+plannerPreset.addEventListener("change", () => {
+  const preset = plannerPresets.find((item) => item.id === plannerPreset.value);
+  if (preset) {
+    applyPlannerSettings(preset.settings);
+  }
+});
+
+analyzeButton.addEventListener("click", () => {
+  void analyzeSelectedChart();
 });
 
 playToggle.addEventListener("click", () => {
@@ -104,12 +129,111 @@ function loadSelectedChart() {
     packageName: loaded.packageName,
   };
   lane.loadChart(bundle);
+  lane.setPlannerAnnotations([]);
   playToggle.disabled = false;
   chartSelect.value = String(selectedIndex);
   const title = loaded.simfile.tags.TITLE || loaded.packageName;
   const artist = loaded.simfile.tags.ARTIST ? ` · ${loaded.simfile.tags.ARTIST}` : "";
   const audio = loaded.audioUrl ? "audio loaded" : "no audio";
   songMeta.textContent = `${title}${artist} · ${chartLabel(chart)} · ${audio}`;
+  plannerStatus.textContent = "Planner idle";
+}
+
+async function initializePlannerControls() {
+  try {
+    const response = await fetchPlannerPresets();
+    plannerPresets = response.presets;
+    plannerPreset.replaceChildren();
+    for (const preset of plannerPresets) {
+      const option = document.createElement("option");
+      option.value = preset.id;
+      option.textContent = preset.label;
+      plannerPreset.append(option);
+    }
+
+    plannerProfile.replaceChildren();
+    for (const profile of response.profiles) {
+      const option = document.createElement("option");
+      option.value = profile;
+      option.textContent = profile;
+      plannerProfile.append(option);
+    }
+    const standard = plannerPresets.find((preset) => preset.id === "standard") ?? plannerPresets[0];
+    if (standard) {
+      plannerPreset.value = standard.id;
+      applyPlannerSettings(standard.settings);
+    }
+    plannerStatus.textContent = "Planner ready";
+  } catch {
+    plannerStatus.textContent = "Planner backend offline";
+    plannerPreset.replaceChildren(new Option("Standard", "standard"));
+    plannerProfile.replaceChildren(new Option("standard", "standard"));
+    plannerPresets = [
+      {
+        id: "standard",
+        label: "Standard",
+        settings: { preset: "standard", profile: "standard", allowBrackets: true, beamSize: 5000, costMargin: 75 },
+      },
+    ];
+    applyPlannerSettings(plannerPresets[0].settings);
+  }
+}
+
+function applyPlannerSettings(settings: PlannerSettings) {
+  plannerProfile.value = settings.profile;
+  plannerBrackets.checked = settings.allowBrackets;
+  plannerBeam.value = String(settings.beamSize);
+  plannerMargin.value = String(settings.costMargin);
+}
+
+function readPlannerSettings(): PlannerSettings {
+  return {
+    preset: plannerPreset.value || "standard",
+    profile: plannerProfile.value || "standard",
+    allowBrackets: plannerBrackets.checked,
+    beamSize: Number(plannerBeam.value) || 5000,
+    costMargin: Number(plannerMargin.value) || 75,
+  };
+}
+
+async function analyzeSelectedChart() {
+  if (!loaded) {
+    return;
+  }
+  const token = ++pollToken;
+  analyzeButton.disabled = true;
+  plannerStatus.textContent = "Submitting analysis";
+  lane.setPlannerAnnotations([]);
+  try {
+    const jobId = await startPlannerAnalysis(loaded.smText, selectedIndex, readPlannerSettings());
+    await pollPlannerJob(jobId, token);
+  } catch (error) {
+    plannerStatus.textContent = error instanceof Error ? error.message : "Analysis failed";
+  } finally {
+    analyzeButton.disabled = false;
+  }
+}
+
+async function pollPlannerJob(jobId: string, token: number) {
+  while (token === pollToken) {
+    const job = await fetchPlannerJob(jobId);
+    plannerStatus.textContent = job.message;
+    if (job.status === "done") {
+      const annotations = job.result?.annotations ?? [];
+      lane.setPlannerAnnotations(annotations);
+      plannerStatus.textContent = `Analysis complete · ${annotations.length} rows`;
+      return;
+    }
+    if (job.status === "error") {
+      plannerStatus.textContent = job.error || job.message || "Analysis failed";
+      return;
+    }
+    await delay(300);
+  }
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function formatTime(seconds: number) {

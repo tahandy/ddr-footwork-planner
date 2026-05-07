@@ -1,5 +1,14 @@
 import { buildTimedChart } from "./simfile";
-import { PANEL_BITS, PANELS, type ChartBundle, type NoteEvent, type NoteQuantization, type SimChart, type Simfile } from "./types";
+import {
+  PANEL_BITS,
+  PANELS,
+  type ChartBundle,
+  type NoteEvent,
+  type NoteQuantization,
+  type PlannerAnnotation,
+  type SimChart,
+  type Simfile,
+} from "./types";
 
 type Skin = "classic" | "flat" | "minimal";
 type ColorMode = "quantization" | "panel" | "monochrome";
@@ -70,6 +79,7 @@ export class DDRLaneViewer extends HTMLElement {
   private soundedRows = new Set<string>();
   private flashUntil = [0, 0, 0, 0];
   private audioContext: AudioContext | null = null;
+  private plannerAnnotations = new Map<number, PlannerAnnotation>();
 
   constructor() {
     super();
@@ -113,6 +123,7 @@ export class DDRLaneViewer extends HTMLElement {
     this.audio.playbackRate = this.config.speed;
     this.triggeredRows.clear();
     this.soundedRows.clear();
+    this.plannerAnnotations.clear();
     this.lastFeedbackTime = 0;
     this.dispatchDuration();
     this.dispatchTime();
@@ -196,6 +207,11 @@ export class DDRLaneViewer extends HTMLElement {
 
   get totalDuration() {
     return this.duration;
+  }
+
+  setPlannerAnnotations(annotations: PlannerAnnotation[]) {
+    this.plannerAnnotations = new Map(annotations.map((annotation) => [annotation.eventIndex, annotation]));
+    this.draw();
   }
 
   private frame = (now: number) => {
@@ -440,9 +456,37 @@ export class DDRLaneViewer extends HTMLElement {
             false,
             this.noteColor(note, i),
           );
+          this.drawPlannerLabel(note, i, playfield.x + i * playfield.subLaneWidth + playfield.subLaneWidth / 2, y);
         }
       }
     }
+  }
+
+  private drawPlannerLabel(note: NoteEvent, panelIndex: number, x: number, y: number) {
+    const annotation = this.plannerAnnotations.get(note.eventIndex);
+    if (!annotation) {
+      return;
+    }
+    const panel = PANELS[panelIndex];
+    const label = annotation.panels.find((entry) => entry.panel === panel)?.foot;
+    if (!label) {
+      return;
+    }
+    const radius = Math.max(12, this.config.subLaneWidth * 0.18);
+    this.ctx.save();
+    this.ctx.fillStyle = label === "L" ? "rgba(78, 158, 255, 0.92)" : "rgba(255, 91, 113, 0.92)";
+    this.ctx.strokeStyle = "rgba(12, 14, 18, 0.9)";
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, radius, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.stroke();
+    this.ctx.fillStyle = "#ffffff";
+    this.ctx.font = `700 ${Math.round(radius * 1.15)}px Inter, system-ui, sans-serif`;
+    this.ctx.textAlign = "center";
+    this.ctx.textBaseline = "middle";
+    this.ctx.fillText(label, x, y + 0.5);
+    this.ctx.restore();
   }
 
   private playfield(canvasWidth: number): PlayfieldRect {

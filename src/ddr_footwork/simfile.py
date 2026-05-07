@@ -24,6 +24,11 @@ def parse_sm_file(path: str | Path) -> dict:
     """Parse a StepMania `.sm` file into top-level tags and note blocks."""
 
     text = Path(path).read_text(encoding="utf-8", errors="ignore")
+    return parse_sm_text(text)
+
+
+def parse_sm_text(text: str) -> dict:
+    """Parse StepMania `.sm` text into top-level tags and note blocks."""
 
     tags: dict[str, str | list[dict[str, str]]] = {}
     for match in re.finditer(r"#([^:;]+):([^;]*);", text, flags=re.S):
