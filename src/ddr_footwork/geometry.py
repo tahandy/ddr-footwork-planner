@@ -9,6 +9,7 @@ solver.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 import math
 
 from .encoding import mask_center, wrap_angle
@@ -24,6 +25,7 @@ class StanceAnalysis:
     support_instability: float
 
 
+@cache
 def analyze_stance(lf: int, rf: int, theta: float) -> StanceAnalysis:
     """Analyze a two-foot stance.
 
@@ -64,11 +66,10 @@ def candidate_next_thetas(prev_theta: float, target_theta: float, qtheta_func) -
     """Generate plausible next torso angles between current and target angle."""
 
     delta = wrap_angle(target_theta - prev_theta)
-    candidates = [
-        prev_theta,
-        prev_theta + 0.25 * delta,
-        prev_theta + 0.50 * delta,
-        prev_theta + 0.75 * delta,
-        target_theta,
-    ]
-    return sorted(set(qtheta_func(c) for c in candidates))
+    candidates: list[int] = []
+    for fraction in (0.0, 0.25, 0.50, 0.75, 1.0):
+        theta_q = qtheta_func(prev_theta + fraction * delta)
+        if theta_q not in candidates:
+            candidates.append(theta_q)
+    candidates.sort()
+    return candidates

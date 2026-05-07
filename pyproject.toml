@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
+accel = ["numba>=0.60"]
 
 [project.scripts]
 ddr-plan = "ddr_footwork.cli:main"

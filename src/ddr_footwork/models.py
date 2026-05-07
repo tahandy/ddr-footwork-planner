@@ -108,8 +108,6 @@ class Transition:
     prev: Pose
     action: Action
     next: Pose
-    features: tuple[tuple[str, float], ...]
-    weighted_features: tuple[tuple[str, float], ...]
     cost: float
 
 

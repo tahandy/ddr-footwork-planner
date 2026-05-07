@@ -22,3 +22,5 @@ def test_solver_smoke_on_minimal_example():
     )
     assert len(plan) == len(events)
     assert all(step.step_cost >= 0 for step in plan)
+    assert all(step.weighted_features for step in plan)
+    assert all(abs(sum(step.weighted_features.values()) - step.step_cost) < 1e-9 for step in plan)

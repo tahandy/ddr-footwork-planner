@@ -66,16 +66,24 @@ Do not put DDR technique rules directly into the solver.
 
 ## Testing instructions
 
+Use the repo-local virtual environment. If it does not exist, create it and install
+the package with development dependencies:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+```
+
 Run:
 
 ```bash
-pytest
+.venv/bin/python -m pytest
 ```
 
 For CLI smoke tests:
 
 ```bash
-python -m ddr_footwork.cli examples/minimal.sm --difficulty Hard --csv /tmp/footing.csv
+.venv/bin/python -m ddr_footwork.cli examples/minimal.sm --difficulty Hard --csv /tmp/footing.csv
 ```
 
 ## Important design constraints

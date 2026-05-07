@@ -44,8 +44,6 @@ class MovementModel:
     ) -> Iterable[Transition]:
         """Yield all legal, scored transitions from ``pose`` for ``context``."""
 
-        from .features import extract_features
-
         for action in self.action_model.legal_actions(pose, context.event):
             base = self._apply_action_without_theta(pose, context.event, action)
             if base is None:
@@ -67,16 +65,25 @@ class MovementModel:
                     last_foot=base.last_foot,
                 )
 
-                features = extract_features(pose, action, nxt, context, self.scales)
-                cost, weighted = cost_model.score(features)
                 yield Transition(
                     prev=pose,
                     action=action,
                     next=nxt,
-                    features=tuple(sorted(features.items())),
-                    weighted_features=tuple(sorted(weighted.items())),
-                    cost=cost,
+                    cost=cost_model.transition_cost(pose, action, nxt, context, self.scales),
                 )
+
+    def transition_features(
+        self,
+        prev: Pose,
+        action: Action,
+        nxt: Pose,
+        context: TransitionContext,
+    ) -> dict[str, float]:
+        """Compute diagnostic features for a selected transition."""
+
+        from .features import extract_features
+
+        return extract_features(prev, action, nxt, context, self.scales)
 
     def _apply_action_without_theta(self, pose: Pose, event: Event, action: Action) -> Pose | None:
         """Apply panel contacts and holds, preserving torso state temporarily."""

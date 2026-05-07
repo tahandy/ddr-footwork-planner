@@ -11,6 +11,7 @@ tractable approximation.
 
 from __future__ import annotations
 
+from functools import cache
 import math
 
 PANELS = ["Left", "Down", "Up", "Right"]
@@ -62,6 +63,7 @@ def deqomega(q: int) -> float:
     return q / OMEGA_SCALE
 
 
+@cache
 def mask_to_panels(mask: int) -> tuple[str, ...]:
     """Convert a panel bitmask to ordered panel names."""
 
@@ -74,6 +76,7 @@ def popcount(mask: int) -> int:
     return mask.bit_count()
 
 
+@cache
 def mask_center(mask: int) -> tuple[float, float]:
     """Return geometric center of a foot-contact mask in panel coordinates."""
 
@@ -85,6 +88,7 @@ def mask_center(mask: int) -> tuple[float, float]:
     return sum(xs) / len(xs), sum(ys) / len(ys)
 
 
+@cache
 def mask_distance(a: int, b: int) -> float:
     """Euclidean distance between two foot-contact centers."""
 

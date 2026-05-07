@@ -64,6 +64,7 @@ def solve_chart(
 
     dp: dict[Pose, float] = {initial_pose: 0.0}
     back_layers: list[dict[Pose, tuple[Pose, Transition]]] = []
+    contexts: list[TransitionContext] = []
     prev_event: Event | None = None
 
     for event in events:
@@ -101,6 +102,7 @@ def solve_chart(
 
         dp = next_dp
         back_layers.append(next_back)
+        contexts.append(ctx)
         prev_event = event
 
     best_final = min(dp, key=lambda p: final_pose_cost(p, dp[p]))
@@ -110,13 +112,15 @@ def solve_chart(
 
     for i in reversed(range(len(events))):
         prev, tr = back_layers[i][cur]
+        features = movement_model.transition_features(prev, tr.action, cur, contexts[i])
+        weighted = cost_model.weighted_features(features)
         steps.append(
             PlanStep(
                 event=events[i],
                 action=tr.action,
                 pose=cur,
-                features=dict(tr.features),
-                weighted_features=dict(tr.weighted_features),
+                features=features,
+                weighted_features=weighted,
                 step_cost=tr.cost,
                 total_cost=total,
             )
