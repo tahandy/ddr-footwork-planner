@@ -69,6 +69,8 @@ export interface ChartBundle {
 export interface LoadedPackage {
   simfile: Simfile;
   smText: string;
+  smFileName: string;
+  smZipEntry?: string;
   audioUrl?: string;
   packageName: string;
   dispose: () => void;
@@ -93,9 +95,11 @@ export interface PlannerPresetsResponse {
   presets: PlannerPreset[];
 }
 
+export type FootLabel = "L" | "R";
+
 export interface PlannerPanelAnnotation {
   panel: PanelName;
-  foot: "L" | "R";
+  foot: FootLabel;
 }
 
 export interface PlannerAnnotation {
@@ -118,4 +122,40 @@ export interface PlannerJob {
     annotations: PlannerAnnotation[];
   } | null;
   error?: string | null;
+}
+
+export interface PlannerCorrection {
+  eventIndex: number;
+  beat: number;
+  row: string;
+  panel: PanelName;
+  plannerFoot: FootLabel;
+  correctedFoot: FootLabel;
+}
+
+export interface FootworkCorrectionExport {
+  schemaVersion: 1;
+  createdAt: string;
+  source: {
+    kind: "sm";
+    packageName: string;
+    fileName: string;
+    zipEntry?: string;
+    sha256: string;
+    text: string;
+  };
+  chart: {
+    singleChartIndex: number;
+    stepType: string;
+    description: string;
+    difficulty: string;
+    meter: string;
+    title?: string;
+    artist?: string;
+  };
+  planner: {
+    settingsUsed: PlannerSettings;
+    annotations: PlannerAnnotation[];
+  };
+  corrections: PlannerCorrection[];
 }

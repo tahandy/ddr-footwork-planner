@@ -25,7 +25,7 @@ WEIGHT_PROFILES: dict[str, dict[str, float]] = {
         "rf_move": 0.5,
         "lf_speed_norm_sq": 1.0,
         "rf_speed_norm_sq": 1.0,
-        "same_foot": 0.0,
+        "same_foot": 6.0,
         "action_jack": 4.0,
         "action_footswitch": 0.75,
         "action_jump": 0.2,

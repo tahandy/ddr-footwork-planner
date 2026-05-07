@@ -13,6 +13,7 @@ export async function loadPackageFile(file: File): Promise<LoadedPackage> {
   return {
     simfile: parseSmText(text),
     smText: text,
+    smFileName: file.name,
     packageName: file.name,
     dispose: () => undefined,
   };
@@ -34,6 +35,8 @@ async function loadZipPackage(file: File): Promise<LoadedPackage> {
   return {
     simfile,
     smText,
+    smFileName: basename(smEntry.name),
+    smZipEntry: smEntry.name,
     audioUrl,
     packageName: file.name,
     dispose: () => {

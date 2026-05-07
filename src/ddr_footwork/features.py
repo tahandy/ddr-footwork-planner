@@ -68,7 +68,7 @@ def extract_features(
     if context.warped:
         f["warped_interval"] = 1.0
 
-    # Explicit same-foot marker separate from action_jack for future profiles.
+    # Explicit same-foot marker separate from same-panel jack technique.
     new_last = infer_last_foot(action, prev)
     if new_last in (0, 1) and prev.last_foot == new_last:
         f["same_foot"] = 1.0

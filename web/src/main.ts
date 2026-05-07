@@ -1,6 +1,7 @@
 import "./styles.css";
 import "./laneViewer";
 import "./timelineBar";
+import { buildCorrectionExport, correctionExportFileName } from "./corrections";
 import { loadPackageFile } from "./packageLoader";
 import { fetchPlannerJob, fetchPlannerPresets, startPlannerAnalysis } from "./plannerApi";
 import { buildTimedChart, chartLabel, singleCharts } from "./simfile";
@@ -22,12 +23,17 @@ const plannerProfile = required<HTMLSelectElement>("#planner-profile");
 const plannerBrackets = required<HTMLInputElement>("#planner-brackets");
 const plannerBeam = required<HTMLInputElement>("#planner-beam");
 const plannerMargin = required<HTMLInputElement>("#planner-margin");
+const editLabelsToggle = required<HTMLButtonElement>("#edit-labels-toggle");
+const correctionCount = required<HTMLElement>("#correction-count");
+const exportCorrections = required<HTMLButtonElement>("#export-corrections");
+const clearCorrections = required<HTMLButtonElement>("#clear-corrections");
 
 let loaded: LoadedPackage | null = null;
 let charts: SimChart[] = [];
 let selectedIndex = 0;
 let plannerPresets: PlannerPreset[] = [];
 let pollToken = 0;
+let lastPlannerSettingsUsed: PlannerSettings | null = null;
 
 void initializePlannerControls();
 
@@ -71,6 +77,18 @@ analyzeButton.addEventListener("click", () => {
   void analyzeSelectedChart();
 });
 
+editLabelsToggle.addEventListener("click", () => {
+  lane.setCorrectionEditing(!lane.getCorrectionEditing());
+});
+
+clearCorrections.addEventListener("click", () => {
+  lane.clearCorrections();
+});
+
+exportCorrections.addEventListener("click", () => {
+  void exportCorrectionFile();
+});
+
 playToggle.addEventListener("click", () => {
   if (lane.isPlaying) {
     lane.pause();
@@ -105,6 +123,17 @@ lane.addEventListener("playstatechange", (event) => {
   playToggle.textContent = playing ? "Pause" : "Play";
 });
 
+lane.addEventListener("correctionchange", (event) => {
+  const count = (event as CustomEvent<{ count: number }>).detail.count;
+  updateCorrectionControls(count);
+});
+
+lane.addEventListener("correctioneditchange", (event) => {
+  const enabled = (event as CustomEvent<{ enabled: boolean }>).detail.enabled;
+  editLabelsToggle.setAttribute("aria-pressed", String(enabled));
+  editLabelsToggle.textContent = enabled ? "Editing" : "Edit Labels";
+});
+
 function populateCharts() {
   chartSelect.replaceChildren();
   charts.forEach((chart, index) => {
@@ -130,6 +159,8 @@ function loadSelectedChart() {
   };
   lane.loadChart(bundle);
   lane.setPlannerAnnotations([]);
+  lastPlannerSettingsUsed = null;
+  updateCorrectionControls(0);
   playToggle.disabled = false;
   chartSelect.value = String(selectedIndex);
   const title = loaded.simfile.tags.TITLE || loaded.packageName;
@@ -204,6 +235,8 @@ async function analyzeSelectedChart() {
   analyzeButton.disabled = true;
   plannerStatus.textContent = "Submitting analysis";
   lane.setPlannerAnnotations([]);
+  lastPlannerSettingsUsed = null;
+  updateCorrectionControls(0);
   try {
     const jobId = await startPlannerAnalysis(loaded.smText, selectedIndex, readPlannerSettings());
     await pollPlannerJob(jobId, token);
@@ -220,8 +253,10 @@ async function pollPlannerJob(jobId: string, token: number) {
     plannerStatus.textContent = job.message;
     if (job.status === "done") {
       const annotations = job.result?.annotations ?? [];
+      lastPlannerSettingsUsed = job.result?.settingsUsed ?? readPlannerSettings();
       lane.setPlannerAnnotations(annotations);
       plannerStatus.textContent = `Analysis complete · ${annotations.length} rows`;
+      updateCorrectionControls(0);
       return;
     }
     if (job.status === "error") {
@@ -229,6 +264,42 @@ async function pollPlannerJob(jobId: string, token: number) {
       return;
     }
     await delay(300);
+  }
+}
+
+async function exportCorrectionFile() {
+  if (!loaded || !lastPlannerSettingsUsed) {
+    return;
+  }
+  const chart = charts[selectedIndex];
+  const corrections = lane.getCorrections();
+  const exportData = await buildCorrectionExport({
+    loaded,
+    chart,
+    singleChartIndex: selectedIndex,
+    settingsUsed: lastPlannerSettingsUsed,
+    annotations: lane.getPlannerAnnotations(),
+    corrections,
+  });
+  const blob = new Blob([`${JSON.stringify(exportData, null, 2)}\n`], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = correctionExportFileName(loaded.simfile, chart);
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function updateCorrectionControls(count: number) {
+  const hasAnnotations = lane.getPlannerAnnotations().length > 0;
+  correctionCount.textContent = `${count} ${count === 1 ? "edit" : "edits"}`;
+  editLabelsToggle.disabled = !hasAnnotations;
+  exportCorrections.disabled = !hasAnnotations;
+  clearCorrections.disabled = count === 0;
+  if (!hasAnnotations && lane.getCorrectionEditing()) {
+    lane.setCorrectionEditing(false);
   }
 }
 

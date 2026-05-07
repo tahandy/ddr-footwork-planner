@@ -3,9 +3,12 @@ import {
   PANEL_BITS,
   PANELS,
   type ChartBundle,
+  type FootLabel,
   type NoteEvent,
   type NoteQuantization,
   type PlannerAnnotation,
+  type PlannerCorrection,
+  type PanelName,
   type SimChart,
   type Simfile,
 } from "./types";
@@ -18,6 +21,15 @@ interface PlayfieldRect {
   x: number;
   width: number;
   subLaneWidth: number;
+}
+
+interface NoteHitRect {
+  eventIndex: number;
+  panel: PanelName;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 interface LaneConfig {
@@ -80,6 +92,9 @@ export class DDRLaneViewer extends HTMLElement {
   private flashUntil = [0, 0, 0, 0];
   private audioContext: AudioContext | null = null;
   private plannerAnnotations = new Map<number, PlannerAnnotation>();
+  private plannerCorrections = new Map<string, PlannerCorrection>();
+  private noteHitRects: NoteHitRect[] = [];
+  private correctionEditing = false;
 
   constructor() {
     super();
@@ -124,6 +139,7 @@ export class DDRLaneViewer extends HTMLElement {
     this.triggeredRows.clear();
     this.soundedRows.clear();
     this.plannerAnnotations.clear();
+    this.clearCorrections(false);
     this.lastFeedbackTime = 0;
     this.dispatchDuration();
     this.dispatchTime();
@@ -211,7 +227,54 @@ export class DDRLaneViewer extends HTMLElement {
 
   setPlannerAnnotations(annotations: PlannerAnnotation[]) {
     this.plannerAnnotations = new Map(annotations.map((annotation) => [annotation.eventIndex, annotation]));
+    this.clearCorrections(false);
+    this.dispatchCorrectionChange();
     this.draw();
+  }
+
+  getPlannerAnnotations() {
+    return [...this.plannerAnnotations.values()].sort((a, b) => a.eventIndex - b.eventIndex);
+  }
+
+  getCorrections() {
+    return [...this.plannerCorrections.values()].sort((a, b) => {
+      if (a.eventIndex !== b.eventIndex) {
+        return a.eventIndex - b.eventIndex;
+      }
+      return a.panel.localeCompare(b.panel);
+    });
+  }
+
+  setCorrections(corrections: PlannerCorrection[]) {
+    this.plannerCorrections.clear();
+    for (const correction of corrections) {
+      if (this.plannerFoot(correction.eventIndex, correction.panel) === correction.plannerFoot) {
+        this.plannerCorrections.set(this.correctionKey(correction.eventIndex, correction.panel), correction);
+      }
+    }
+    this.dispatchCorrectionChange();
+    this.draw();
+  }
+
+  clearCorrections(dispatch = true) {
+    this.plannerCorrections.clear();
+    if (dispatch) {
+      this.dispatchCorrectionChange();
+      this.draw();
+    }
+  }
+
+  setCorrectionEditing(enabled: boolean) {
+    this.correctionEditing = enabled;
+    if (enabled) {
+      this.pause();
+    }
+    this.dispatchEvent(new CustomEvent("correctioneditchange", { detail: { enabled } }));
+    this.draw();
+  }
+
+  getCorrectionEditing() {
+    return this.correctionEditing;
   }
 
   private frame = (now: number) => {
@@ -431,6 +494,7 @@ export class DDRLaneViewer extends HTMLElement {
 
   private drawNotes(h: number, playfield: PlayfieldRect) {
     const chart = this.bundle?.timedChart;
+    this.noteHitRects = [];
     if (!chart) {
       this.ctx.fillStyle = "rgba(232,236,241,0.62)";
       this.ctx.font = "16px Inter, system-ui, sans-serif";
@@ -457,36 +521,55 @@ export class DDRLaneViewer extends HTMLElement {
             this.noteColor(note, i),
           );
           this.drawPlannerLabel(note, i, playfield.x + i * playfield.subLaneWidth + playfield.subLaneWidth / 2, y);
+          this.noteHitRects.push({
+            eventIndex: note.eventIndex,
+            panel: PANELS[i],
+            x: playfield.x + i * playfield.subLaneWidth,
+            y: y - playfield.subLaneWidth * 0.56,
+            width: playfield.subLaneWidth,
+            height: playfield.subLaneWidth * 1.12,
+          });
         }
       }
     }
   }
 
   private drawPlannerLabel(note: NoteEvent, panelIndex: number, x: number, y: number) {
-    const annotation = this.plannerAnnotations.get(note.eventIndex);
-    if (!annotation) {
-      return;
-    }
     const panel = PANELS[panelIndex];
-    const label = annotation.panels.find((entry) => entry.panel === panel)?.foot;
+    const correction = this.plannerCorrections.get(this.correctionKey(note.eventIndex, panel));
+    const label = correction?.correctedFoot ?? this.plannerFoot(note.eventIndex, panel);
     if (!label) {
       return;
     }
     const radius = Math.max(12, this.config.subLaneWidth * 0.18);
     this.ctx.save();
     this.ctx.fillStyle = label === "L" ? "rgba(78, 158, 255, 0.92)" : "rgba(255, 91, 113, 0.92)";
-    this.ctx.strokeStyle = "rgba(12, 14, 18, 0.9)";
-    this.ctx.lineWidth = 2;
+    this.ctx.strokeStyle = correction ? "rgba(255, 216, 92, 0.98)" : "rgba(12, 14, 18, 0.9)";
+    this.ctx.lineWidth = correction ? 3 : 2;
     this.ctx.beginPath();
     this.ctx.arc(x, y, radius, 0, Math.PI * 2);
     this.ctx.fill();
     this.ctx.stroke();
+    if (correction) {
+      this.ctx.fillStyle = "rgba(255, 216, 92, 0.98)";
+      this.ctx.beginPath();
+      this.ctx.arc(x + radius * 0.66, y - radius * 0.66, Math.max(3, radius * 0.23), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
     this.ctx.fillStyle = "#ffffff";
     this.ctx.font = `700 ${Math.round(radius * 1.15)}px Inter, system-ui, sans-serif`;
     this.ctx.textAlign = "center";
     this.ctx.textBaseline = "middle";
     this.ctx.fillText(label, x, y + 0.5);
     this.ctx.restore();
+  }
+
+  private plannerFoot(eventIndex: number, panel: PanelName): FootLabel | undefined {
+    return this.plannerAnnotations.get(eventIndex)?.panels.find((entry) => entry.panel === panel)?.foot;
+  }
+
+  private correctionKey(eventIndex: number, panel: PanelName) {
+    return `${eventIndex}:${panel}`;
   }
 
   private playfield(canvasWidth: number): PlayfieldRect {
@@ -650,6 +733,67 @@ export class DDRLaneViewer extends HTMLElement {
       event.preventDefault();
       this.seek(this.currentTime + event.deltaY * 0.01);
     }, { passive: false });
+    this.canvas.addEventListener("pointerdown", (event) => this.handleCorrectionPointerDown(event));
+  }
+
+  private handleCorrectionPointerDown(event: PointerEvent) {
+    if (!this.correctionEditing) {
+      return;
+    }
+    const hit = this.hitTest(event);
+    if (!hit) {
+      return;
+    }
+    event.preventDefault();
+    this.pause();
+
+    const plannerFoot = this.plannerFoot(hit.eventIndex, hit.panel);
+    if (!plannerFoot) {
+      return;
+    }
+    const key = this.correctionKey(hit.eventIndex, hit.panel);
+    if (event.shiftKey) {
+      this.plannerCorrections.delete(key);
+      this.dispatchCorrectionChange();
+      this.draw();
+      return;
+    }
+
+    const current = this.plannerCorrections.get(key)?.correctedFoot ?? plannerFoot;
+    const correctedFoot: FootLabel = current === "L" ? "R" : "L";
+    if (correctedFoot === plannerFoot) {
+      this.plannerCorrections.delete(key);
+    } else {
+      const note = this.bundle?.timedChart.notes.find((candidate) => candidate.eventIndex === hit.eventIndex);
+      this.plannerCorrections.set(key, {
+        eventIndex: hit.eventIndex,
+        beat: note?.beat ?? this.plannerAnnotations.get(hit.eventIndex)?.beat ?? 0,
+        row: note?.row ?? this.plannerAnnotations.get(hit.eventIndex)?.row ?? "",
+        panel: hit.panel,
+        plannerFoot,
+        correctedFoot,
+      });
+    }
+    this.dispatchCorrectionChange();
+    this.draw();
+  }
+
+  private hitTest(event: PointerEvent): NoteHitRect | undefined {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    for (let i = this.noteHitRects.length - 1; i >= 0; i -= 1) {
+      const candidate = this.noteHitRects[i];
+      if (
+        x >= candidate.x &&
+        x <= candidate.x + candidate.width &&
+        y >= candidate.y &&
+        y <= candidate.y + candidate.height
+      ) {
+        return candidate;
+      }
+    }
+    return undefined;
   }
 
   private openSettings() {
@@ -704,6 +848,18 @@ export class DDRLaneViewer extends HTMLElement {
           start: this.config.repeatStart,
           end: this.config.repeatEnd,
           enabled: this.config.repeatEnabled,
+        },
+      }),
+    );
+  }
+
+  private dispatchCorrectionChange() {
+    const corrections = this.getCorrections();
+    this.dispatchEvent(
+      new CustomEvent("correctionchange", {
+        detail: {
+          count: corrections.length,
+          corrections,
         },
       }),
     );

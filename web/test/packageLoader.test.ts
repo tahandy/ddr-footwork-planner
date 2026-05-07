@@ -30,6 +30,8 @@ describe("package loader", () => {
 
     expect(loaded.simfile.tags.TITLE).toBe("桜");
     expect(loaded.smText).toContain("#TITLE:桜;");
+    expect(loaded.smFileName).toBe("SAKURA.sm");
+    expect(loaded.smZipEntry).toBe("SAKURA/SAKURA.sm");
     expect(loaded.audioUrl).toBe("blob:test-audio");
     expect(singleCharts(loaded.simfile).map((chart) => chart.difficulty)).toEqual(["Hard"]);
 

@@ -90,6 +90,14 @@ select {
   padding: 0 0 14px;
 }
 
+.correction-strip {
+  display: grid;
+  grid-template-columns: 120px minmax(80px, 1fr) 160px 80px;
+  gap: 10px;
+  align-items: center;
+  padding: 0 0 14px;
+}
+
 .planner-strip label {
   display: grid;
   gap: 4px;
@@ -143,6 +151,17 @@ select {
   text-align: right;
 }
 
+#correction-count {
+  color: #b8c0cc;
+  font-size: 13px;
+}
+
+#edit-labels-toggle[aria-pressed="true"] {
+  border-color: rgba(255, 216, 92, 0.8);
+  background: #2a2617;
+  color: #ffe38d;
+}
+
 button {
   cursor: pointer;
 }
@@ -185,6 +204,10 @@ ddr-lane-viewer {
 
   .planner-strip {
     grid-template-columns: 1fr;
+  }
+
+  .correction-strip {
+    grid-template-columns: 1fr 1fr;
   }
 
   .advanced-grid {

@@ -19,6 +19,7 @@ api = ["fastapi>=0.115", "uvicorn>=0.32"]
 
 [project.scripts]
 ddr-plan = "ddr_footwork.cli:main"
+ddr-corrections = "ddr_footwork.corrections:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

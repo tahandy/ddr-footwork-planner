@@ -90,6 +90,6 @@ class ActionModel:
             old_same_panel_foot = FOOT_R
         if old_same_panel_foot is not None and old_same_panel_foot != new_foot:
             return ActionType.FOOTSWITCH
-        if pose.last_foot == new_foot:
+        if old_same_panel_foot == new_foot:
             return ActionType.JACK
         return ActionType.TAP
