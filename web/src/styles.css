@@ -1,0 +1,133 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #0b0d10;
+  color: #edf1f7;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  min-height: 100vh;
+}
+
+#app {
+  min-height: 100vh;
+  padding: 18px;
+}
+
+.app-shell {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+}
+
+.top-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 34px);
+  letter-spacing: 0;
+}
+
+p {
+  margin: 4px 0 0;
+  color: #a9b2bf;
+}
+
+.file-button,
+button,
+select,
+input[type="range"] {
+  font: inherit;
+}
+
+.file-button,
+button,
+select {
+  min-height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: #181b20;
+  color: #edf1f7;
+}
+
+.file-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 86px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.file-button input {
+  display: none;
+}
+
+.control-strip {
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) 84px minmax(260px, 1fr) minmax(130px, auto);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0 14px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+select {
+  padding: 0 10px;
+}
+
+#clock {
+  color: #b8c0cc;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+ddr-lane-viewer {
+  border-radius: 8px;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.42);
+}
+
+@media (max-width: 720px) {
+  #app {
+    padding: 10px;
+  }
+
+  .top-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .control-strip {
+    grid-template-columns: 1fr 78px;
+  }
+
+  #timeline,
+  #clock {
+    grid-column: 1 / -1;
+  }
+
+  #clock {
+    text-align: left;
+  }
+}
